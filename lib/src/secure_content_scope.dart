@@ -119,6 +119,11 @@ class _SecureContentScopeState extends State<SecureContentScope>
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_handleHardwareKeyEvent);
     FocusManager.instance.addListener(_handlePrimaryFocusChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _handlePrimaryFocusChanged();
+      }
+    });
     SemanticsBinding.instance.addSemanticsActionListener(
       _handleSemanticsActionEvent,
     );

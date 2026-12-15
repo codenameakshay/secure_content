@@ -2235,6 +2235,70 @@ void main() {
       inactivityTimeout: Duration(milliseconds: 100),
     );
 
+    scopeTestWidgets(
+      'tracks a text field that already has focus when the scope mounts',
+      (tester) async {
+        final fieldKey = GlobalKey();
+        final focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Material(
+              child: TextField(
+                key: fieldKey,
+                focusNode: focusNode,
+                autofocus: true,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(focusNode.hasPrimaryFocus, isTrue);
+
+        await tester.pumpWidget(
+          buildScope(
+            policy: policy,
+            child: Material(
+              child: TextField(key: fieldKey, focusNode: focusNode),
+            ),
+          ),
+        );
+        expect(focusNode.hasPrimaryFocus, isTrue);
+
+        await tester.pump(const Duration(milliseconds: 60));
+        tester.testTextInput.enterText('typed without refocus');
+        await tester.idle();
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(find.text('Session locked'), findsNothing);
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(find.text('Session locked'), findsOneWidget);
+      },
+    );
+
+    scopeTestWidgets(
+      'handles replacing a focused text field with a new scope',
+      (tester) async {
+        final focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Material(
+              child: TextField(focusNode: focusNode, autofocus: true),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(focusNode.hasPrimaryFocus, isTrue);
+
+        await tester.pumpWidget(
+          buildScope(policy: policy, child: const Text('protected')),
+        );
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     scopeTestWidgets('ignores a focus change to a node whose widget is gone', (
       tester,
     ) async {
