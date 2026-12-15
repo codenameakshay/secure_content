@@ -2229,4 +2229,297 @@ void main() {
       },
     );
   });
+
+  group('focus and text input tracking', () {
+    const policy = SecureContentPolicy(
+      inactivityTimeout: Duration(milliseconds: 100),
+    );
+
+    scopeTestWidgets(
+      'tracks a text field that already has focus when the scope mounts',
+      (tester) async {
+        final fieldKey = GlobalKey();
+        final focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Material(
+              child: TextField(
+                key: fieldKey,
+                focusNode: focusNode,
+                autofocus: true,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(focusNode.hasPrimaryFocus, isTrue);
+
+        await tester.pumpWidget(
+          buildScope(
+            policy: policy,
+            child: Material(
+              child: TextField(key: fieldKey, focusNode: focusNode),
+            ),
+          ),
+        );
+        expect(focusNode.hasPrimaryFocus, isTrue);
+
+        await tester.pump(const Duration(milliseconds: 60));
+        tester.testTextInput.enterText('typed without refocus');
+        await tester.idle();
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(find.text('Session locked'), findsNothing);
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(find.text('Session locked'), findsOneWidget);
+      },
+    );
+
+    scopeTestWidgets(
+      'handles replacing a focused text field with a new scope',
+      (tester) async {
+        final focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Material(
+              child: TextField(focusNode: focusNode, autofocus: true),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(focusNode.hasPrimaryFocus, isTrue);
+
+        await tester.pumpWidget(
+          buildScope(policy: policy, child: const Text('protected')),
+        );
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    scopeTestWidgets('ignores a focus change to a node whose widget is gone', (
+      tester,
+    ) async {
+      final staleNode = FocusNode();
+      addTearDown(staleNode.dispose);
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        buildScope(
+          policy: policy,
+          child: Material(
+            child: Column(
+              children: [
+                TextField(controller: controller, autofocus: true),
+                _LeakedFocusHost(node: staleNode),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        buildScope(
+          policy: policy,
+          child: Material(
+            child: Column(
+              children: [TextField(controller: controller, autofocus: true)],
+            ),
+          ),
+        ),
+      );
+
+      staleNode.requestFocus();
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(staleNode.hasPrimaryFocus, isTrue);
+      expect(staleNode.context, isNotNull);
+      expect(staleNode.context!.mounted, isFalse);
+
+      await tester.pump(const Duration(milliseconds: 60));
+      controller.text = 'ignored while detached';
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(find.text('Session locked'), findsOneWidget);
+
+      await tester.tap(find.text('Unlock'));
+      await tester.pump();
+      await tester.showKeyboard(find.byType(TextField));
+      await tester.pump(const Duration(milliseconds: 60));
+      tester.testTextInput.enterText('typing after recovery');
+      await tester.idle();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(find.text('Session locked'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(find.text('Session locked'), findsOneWidget);
+    });
+
+    scopeTestWidgets(
+      'ignores a focus request for a detached field node and keeps typing active',
+      (tester) async {
+        final staleNode = FocusNode();
+        addTearDown(staleNode.dispose);
+        final controller = TextEditingController();
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(
+          buildScope(
+            policy: policy,
+            child: Material(
+              child: Column(
+                children: [
+                  TextField(
+                    key: const Key('active-field'),
+                    controller: controller,
+                    autofocus: true,
+                  ),
+                  TextField(
+                    key: const Key('removed-field'),
+                    focusNode: staleNode,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpWidget(
+          buildScope(
+            policy: policy,
+            child: Material(
+              child: Column(
+                children: [
+                  TextField(
+                    key: const Key('active-field'),
+                    controller: controller,
+                    autofocus: true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        FocusScope.of(
+          tester.element(find.byKey(const Key('active-field'))),
+        ).requestFocus(staleNode);
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        expect(staleNode.hasPrimaryFocus, isTrue);
+        expect(staleNode.context, isNotNull);
+        expect(staleNode.context!.mounted, isFalse);
+
+        await tester.pump(const Duration(milliseconds: 60));
+        controller.text = 'ignored';
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(find.text('Session locked'), findsOneWidget);
+
+        await tester.tap(find.text('Unlock'));
+        await tester.pump();
+        await tester.showKeyboard(find.byKey(const Key('active-field')));
+        await tester.pump(const Duration(milliseconds: 60));
+        tester.testTextInput.enterText('still typing');
+        await tester.idle();
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(find.text('Session locked'), findsNothing);
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(find.text('Session locked'), findsOneWidget);
+      },
+    );
+
+    scopeTestWidgets('detaches the focused text controller on dispose', (
+      tester,
+    ) async {
+      final controller = _TrackingTextEditingController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        buildScope(
+          policy: policy,
+          child: Material(
+            child: TextField(controller: controller, autofocus: true),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(controller.trackedHasListeners, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(controller.trackedHasListeners, isFalse);
+      controller.text = 'after dispose';
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+    });
+
+    scopeTestWidgets(
+      'disposes cleanly after the focused text controller is disposed',
+      (tester) async {
+        final controller = TextEditingController();
+        await tester.pumpWidget(
+          buildScope(
+            policy: policy,
+            child: Material(
+              child: _ControllerDisposingHost(controller: controller),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.pumpWidget(const SizedBox.shrink());
+
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+}
+
+class _ControllerDisposingHost extends StatefulWidget {
+  const _ControllerDisposingHost({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  State<_ControllerDisposingHost> createState() =>
+      _ControllerDisposingHostState();
+}
+
+class _ControllerDisposingHostState extends State<_ControllerDisposingHost> {
+  @override
+  void dispose() {
+    widget.controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(controller: widget.controller, autofocus: true);
+  }
+}
+
+class _LeakedFocusHost extends StatefulWidget {
+  const _LeakedFocusHost({required this.node});
+
+  final FocusNode node;
+
+  @override
+  State<_LeakedFocusHost> createState() => _LeakedFocusHostState();
+}
+
+class _LeakedFocusHostState extends State<_LeakedFocusHost> {
+  FocusAttachment? _attachment;
+
+  @override
+  Widget build(BuildContext context) {
+    return Builder(
+      builder: (childContext) {
+        _attachment ??= widget.node.attach(childContext);
+        _attachment!.reparent();
+        return const SizedBox.shrink();
+      },
+    );
+  }
+}
+
+class _TrackingTextEditingController extends TextEditingController {
+  bool get trackedHasListeners => hasListeners;
 }

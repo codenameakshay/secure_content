@@ -73,7 +73,7 @@ does not pin Core, so other plugins can bring a newer version.
 
 ```yaml
 dependencies:
-  secure_content: ^3.1.1
+  secure_content: ^3.1.2
 ```
 
 For Face ID authentication, add a usage description to the host app's
