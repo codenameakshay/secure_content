@@ -698,16 +698,17 @@ class _SecureContentScopeState extends State<SecureContentScope>
 
   void _handlePrimaryFocusChanged() {
     TextEditingController? controller;
-    FocusManager.instance.primaryFocus?.context?.visitAncestorElements((
-      element,
-    ) {
-      final widget = element.widget;
-      if (widget is EditableText) {
-        controller = widget.controller;
-        return false;
-      }
-      return true;
-    });
+    final focusedContext = FocusManager.instance.primaryFocus?.context;
+    if (focusedContext != null && focusedContext.mounted) {
+      focusedContext.visitAncestorElements((element) {
+        final widget = element.widget;
+        if (widget is EditableText) {
+          controller = widget.controller;
+          return false;
+        }
+        return true;
+      });
+    }
 
     if (identical(controller, _focusedTextController)) {
       return;
