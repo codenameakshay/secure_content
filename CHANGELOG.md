@@ -1,3 +1,8 @@
+## 3.1.2
+
+- Fix a release-mode crash (`Null check operator used on a null value` in `Element.widget`) when focus moved to a node whose widget was already removed, for example after the app returned from the background under low memory. `SecureContentScope` now skips a focused node that is no longer mounted.
+- Track a text field that already has focus when `SecureContentScope` mounts, so typing in it resets the idle lock timer.
+
 ## 3.1.1
 
 - Stop forcing AndroidX Core 1.17.0 on host apps. The strict pin made Gradle fail when another plugin needed a newer Core, for example `Could not resolve androidx.core:core:1.19.1`. Core is now a plain minimum (1.17.0).
