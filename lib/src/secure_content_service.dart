@@ -1,5 +1,7 @@
 import 'dart:async';
 
+// Material moves to material_ui in its own change, since that affects host apps.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import 'secure_content_auth.dart';

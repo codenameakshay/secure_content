@@ -65,7 +65,7 @@ Requires Flutter 3.44+, Dart 3.11+, Android API 23+, and iOS 13+.
 iOS builds require a Swift 6 compiler (Xcode 16 or newer).
 Android host apps must compile against SDK 37 or later and use AGP 9.2 or newer
 with built-in Kotlin enabled. The example uses AGP 9.3.3.
-The example and CI use Flutter 3.47.4, which requires iOS 15+. See the
+The example and CI use Flutter 3.50.4, which requires iOS 15+. See the
 [native toolchain](doc/native-toolchain.md) for compiler versions and compatibility.
 The plugin uses AndroidX Biometric 1.4.0-alpha07, which has its own fingerprint
 implementation for Android 23–27. It requires AndroidX Core 1.17.0 or newer and
