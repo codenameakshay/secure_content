@@ -5,7 +5,7 @@ this dependency update. The dated local verification below predates 3.1.1.
 
 | Component | Selected | Current stable | Reason |
 | --- | --- | --- | --- |
-| Flutter | 3.47.4 | 3.47.4 | Latest stable Flutter; enables AGP 9 built-in Kotlin. |
+| Flutter | 3.50.4 | 3.50.4 | Latest stable Flutter; enables AGP 9 built-in Kotlin. |
 | Android Gradle Plugin | 9.3.3 | 9.4.1 | Latest 9.3 patch; 9.3.2 fixes a documented JDK 17 lint crash in 9.3.1. |
 | Gradle | 9.7.0 | 9.8.0 | Kotlin 2.4.20's published compatibility range ends at Gradle 9.7.0. |
 | Kotlin | 2.4.20 | 2.4.20 | Latest stable Kotlin compiler and Gradle plugin. |
